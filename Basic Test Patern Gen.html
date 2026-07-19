@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Test Pattern Generator</title>
+<style>
+  :root {
+    --bg: #111317;
+    --panel: #1a1d24;
+    --border: #2a2e38;
+    --text: #e8eaed;
+    --muted: #9aa0ab;
+    --accent: #4f8cff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+  }
+  #sidebar {
+    width: 280px;
+    flex-shrink: 0;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    padding: 16px;
+    overflow-y: auto;
+  }
+  #sidebar h1 {
+    font-size: 16px;
+    margin: 0 0 16px;
+  }
+  .group { margin-bottom: 18px; }
+  .group label.section {
+    display: block;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  select, input[type="color"], input[type="number"], input[type="range"] {
+    width: 100%;
+    background: #20242c;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row label { flex: 1; font-size: 12px; color: var(--muted); }
+  .row > select, .row > input { flex: 1.3; }
+  button {
+    width: 100%;
+    padding: 9px;
+    background: var(--accent);
+    border: none;
+    border-radius: 6px;
+    color: white;
+    font-size: 13px;
+    cursor: pointer;
+    margin-top: 6px;
+  }
+  button.secondary {
+    background: #2a2e38;
+  }
+  button:hover { filter: brightness(1.1); }
+  #canvasWrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+    padding: 20px;
+    overflow: auto;
+  }
+  canvas {
+    box-shadow: 0 0 0 1px var(--border);
+    max-width: 100%;
+    max-height: 100%;
+  }
+  .hint {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+    line-height: 1.4;
+  }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <h1>Test Pattern Generator</h1>
+
+  <div class="group">
+    <label class="section">Pattern</label>
+    <select id="pattern">
+      <option value="colorbars">SMPTE-style Color Bars</option>
+      <option value="grayscale">Grayscale Ramp</option>
+      <option value="gradient">Gradient (Linear)</option>
+      <option value="checkerboard">Checkerboard</option>
+      <option value="grid">Grid / Crosshatch</option>
+      <option value="solid">Solid Color</option>
+      <option value="rgbsplit">RGB / White Stripes</option>
+      <option value="circles">Concentric Circles</option>
+      <option value="convergence">Convergence (Crosshatch + Circle)</option>
+      <option value="noise">Random Noise</option>
+      <option value="pluge">PLUGE Contrast</option>
+    </select>
+  </div>
+
+  <div class="group">
+    <label class="section">Resolution</label>
+    <div class="row">
+      <select id="resPreset">
+        <option value="1920x1080">1920 × 1080 (FHD)</option>
+        <option value="3840x2160">3840 × 2160 (4K UHD)</option>
+        <option value="1280x720">1280 × 720 (HD)</option>
+        <option value="640x480">640 × 480 (VGA)</option>
+        <option value="1024x768">1024 × 768 (XGA)</option>
+        <option value="custom">Custom…</option>
+      </select>
+    </div>
+    <div class="row" style="margin-top:8px;">
+      <input type="number" id="resW" value="1920" min="16" max="7680">
+      <span style="color:var(--muted)">×</span>
+      <input type="number" id="resH" value="1080" min="16" max="4320">
+    </div>
+  </div>
+
+  <div class="group" id="checkerOpts">
+    <label class="section">Checkerboard / Grid Options</label>
+    <div class="row">
+      <label>Cell size (px)</label>
+      <input type="number" id="cellSize" value="64" min="2" max="500">
+    </div>
+  </div>
+
+  <div class="group" id="colorOpts">
+    <label class="section">Color Options</label>
+    <div class="row">
+      <label>Color A</label>
+      <input type="color" id="colorA" value="#ffffff">
+    </div>
+    <div class="row" style="margin-top:6px;">
+      <label>Color B</label>
+      <input type="color" id="colorB" value="#000000">
+    </div>
+  </div>
+
+  <div class="group" id="circleOpts">
+    <label class="section">Circle Options</label>
+    <div class="row">
+      <label>Ring spacing (px)</label>
+      <input type="number" id="ringSpacing" value="40" min="4" max="400">
+    </div>
+  </div>
+
+  <div class="group">
+    <label class="section">Overlay</label>
+    <div class="row">
+      <label>Center crosshair</label>
+      <input type="checkbox" id="crosshair" style="width:auto;">
+    </div>
+    <div class="row" style="margin-top:6px;">
+      <label>Safe-area guides</label>
+      <input type="checkbox" id="safearea" style="width:auto;">
+    </div>
+  </div>
+
+  <div class="group">
+    <label class="section">Text Overlay</label>
+    <div class="row">
+      <label>Enable</label>
+      <input type="checkbox" id="textEnable" style="width:auto;">
+    </div>
+    <div class="row" style="margin-top:6px;">
+      <input type="text" id="textValue" placeholder="Overlay text" value="TEST PATTERN" style="width:100%;">
+    </div>
+    <div class="row" style="margin-top:6px;">
+      <label>Position</label>
+      <select id="textPosition">
+        <option value="center">Center</option>
+        <option value="top">Top</option>
+        <option value="bottom">Bottom</option>
+        <option value="topleft">Top Left</option>
+        <option value="topright">Top Right</option>
+        <option value="bottomleft">Bottom Left</option>
+        <option value="bottomright">Bottom Right</option>
+        <option value="tiled">Tiled (repeat)</option>
+      </select>
+    </div>
+    <div class="row" style="margin-top:6px;">
+      <label>Size (% of height)</label>
+      <input type="number" id="textSize" value="5" min="0.5" max="50" step="0.5">
+    </div>
+    <div class="row" style="margin-top:6px;">
+      <label>Color</label>
+      <input type="color" id="textColor" value="#ff0000">
+    </div>
+    <div class="row" style="margin-top:6px;">
+      <label>Outline</label>
+      <input type="checkbox" id="textOutline" style="width:auto;" checked>
+    </div>
+    <div class="row" style="margin-top:6px;">
+      <label>Background box</label>
+      <input type="checkbox" id="textBg" style="width:auto;">
+    </div>
+  </div>
+
+  <button id="generate">Generate Pattern</button>
+  <button id="download" class="secondary">Download PNG</button>
+  <div class="hint">Pick a pattern and resolution, then generate. Use download to save as PNG for use on displays, projectors, or capture devices.</div>
+</div>
+
+<div id="canvasWrap">
+  <canvas id="canvas" width="1920" height="1080"></canvas>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+const patternSel = document.getElementById('pattern');
+const resPreset = document.getElementById('resPreset');
+const resW = document.getElementById('resW');
+const resH = document.getElementById('resH');
+const cellSize = document.getElementById('cellSize');
+const colorA = document.getElementById('colorA');
+const colorB = document.getElementById('colorB');
+const ringSpacing = document.getElementById('ringSpacing');
+const crosshair = document.getElementById('crosshair');
+const safearea = document.getElementById('safearea');
+const textEnable = document.getElementById('textEnable');
+const textValue = document.getElementById('textValue');
+const textPosition = document.getElementById('textPosition');
+const textSize = document.getElementById('textSize');
+const textColor = document.getElementById('textColor');
+const textOutline = document.getElementById('textOutline');
+const textBg = document.getElementById('textBg');
+
+resPreset.addEventListener('change', () => {
+  if (resPreset.value === 'custom') return;
+  const [w, h] = resPreset.value.split('x').map(Number);
+  resW.value = w;
+  resH.value = h;
+});
+
+function hexToRgb(hex) {
+  const v = parseInt(hex.slice(1), 16);
+  return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+}
+
+function drawColorBars(w, h) {
+  // Classic 7-bar pattern + lower PLUGE-ish strip
+  const bars = [
+    [192,192,192], [192,192,0], [0,192,192], [0,192,0],
+    [192,0,192], [192,0,0], [0,0,192]
+  ];
+  const barW = w / bars.length;
+  const mainH = h * 0.75;
+  bars.forEach((c, i) => {
+    ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
+    ctx.fillRect(i * barW, 0, barW + 1, mainH);
+  });
+  // reverse bars strip
+  const bars2 = [[0,0,192],[19,19,19],[192,0,192],[19,19,19],[0,192,192],[19,19,19],[192,192,192]];
+  const h2 = h * 0.075;
+  bars2.forEach((c, i) => {
+    ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
+    ctx.fillRect(i * barW, mainH, barW + 1, h2);
+  });
+  // bottom strip: -I, white, +Q, black, pluge
+  const y3 = mainH + h2;
+  const h3 = h - y3;
+  const seg = w / 7;
+  const bottomColors = [[0,33,76],[255,255,255],[50,0,106],[19,19,19],[9,9,9],[19,19,19],[29,29,29]];
+  bottomColors.forEach((c, i) => {
+    ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
+    ctx.fillRect(i * seg, y3, seg + 1, h3);
+  });
+}
+
+function drawGrayscale(w, h) {
+  const steps = 16;
+  const stepW = w / steps;
+  for (let i = 0; i < steps; i++) {
+    const v = Math.round((i / (steps - 1)) * 255);
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.fillRect(i * stepW, 0, stepW + 1, h);
+  }
+}
+
+function drawGradient(w, h, cA, cB) {
+  const grad = ctx.createLinearGradient(0, 0, w, 0);
+  grad.addColorStop(0, cA);
+  grad.addColorStop(1, cB);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+}
+
+function drawCheckerboard(w, h, size, cA, cB) {
+  for (let y = 0; y < h; y += size) {
+    for (let x = 0; x < w; x += size) {
+      const isA = ((x / size) + (y / size)) % 2 === 0;
+      ctx.fillStyle = isA ? cA : cB;
+      ctx.fillRect(x, y, size, size);
+    }
+  }
+}
+
+function drawGrid(w, h, size, cA, cB) {
+  ctx.fillStyle = cB;
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = cA;
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= w; x += size) {
+    ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, h); ctx.stroke();
+  }
+  for (let y = 0; y <= h; y += size) {
+    ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(w, y + 0.5); ctx.stroke();
+  }
+}
+
+function drawSolid(w, h, cA) {
+  ctx.fillStyle = cA;
+  ctx.fillRect(0, 0, w, h);
+}
+
+function drawRgbSplit(w, h) {
+  const cols = [[255,255,255],[255,0,0],[0,255,0],[0,0,255],[0,0,0]];
+  const cw = w / cols.length;
+  cols.forEach((c, i) => {
+    ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
+    ctx.fillRect(i * cw, 0, cw + 1, h);
+  });
+}
+
+function drawCircles(w, h, spacing, cA, cB) {
+  ctx.fillStyle = cB;
+  ctx.fillRect(0, 0, w, h);
+  const cx = w / 2, cy = h / 2;
+  const maxR = Math.sqrt(cx * cx + cy * cy);
+  ctx.strokeStyle = cA;
+  ctx.lineWidth = 2;
+  for (let r = spacing; r < maxR; r += spacing) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
+function drawConvergence(w, h, spacing, cA, cB) {
+  drawGrid(w, h, spacing, cA, cB);
+  const cx = w / 2, cy = h / 2;
+  const maxR = Math.sqrt(cx * cx + cy * cy);
+  ctx.strokeStyle = cA;
+  for (let r = spacing * 2; r < maxR; r += spacing * 2) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
+function drawNoise(w, h) {
+  const imgData = ctx.createImageData(w, h);
+  const data = imgData.data;
+  for (let i = 0; i < data.length; i += 4) {
+    const v = Math.floor(Math.random() * 256);
+    data[i] = v; data[i+1] = v; data[i+2] = v; data[i+3] = 255;
+  }
+  ctx.putImageData(imgData, 0, 0);
+}
+
+function drawPluge(w, h) {
+  // Black level / PLUGE contrast pattern
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, w, h);
+  const levels = [0, 2, 4, 8, 16, 32];
+  const segW = w / levels.length;
+  levels.forEach((v, i) => {
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.fillRect(i * segW, h * 0.3, segW, h * 0.4);
+  });
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `${Math.max(10, h * 0.02)}px monospace`;
+  levels.forEach((v, i) => {
+    ctx.fillText(`${v}`, i * segW + 8, h * 0.3 - 6);
+  });
+}
+
+function drawOverlays(w, h) {
+  if (crosshair.checked) {
+    ctx.strokeStyle = 'rgba(255,0,0,0.8)';
+    ctx.lineWidth = Math.max(1, w * 0.001);
+    ctx.beginPath();
+    ctx.moveTo(w/2, 0); ctx.lineTo(w/2, h);
+    ctx.moveTo(0, h/2); ctx.lineTo(w, h/2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(w/2, h/2, Math.min(w,h) * 0.03, 0, Math.PI*2);
+    ctx.stroke();
+  }
+  if (safearea.checked) {
+    ctx.strokeStyle = 'rgba(0,255,0,0.8)';
+    ctx.lineWidth = Math.max(1, w * 0.0015);
+    // Action safe 90%, Title safe 80%
+    const insetA = [w*0.05, h*0.05, w*0.9, h*0.9];
+    const insetT = [w*0.1, h*0.1, w*0.8, h*0.8];
+    ctx.strokeRect(...insetA);
+    ctx.strokeRect(...insetT);
+  }
+}
+
+function drawTextOverlay(w, h) {
+  if (!textEnable.checked) return;
+  const text = textValue.value || '';
+  if (!text.trim()) return;
+
+  const fontPx = Math.max(6, h * (parseFloat(textSize.value) || 5) / 100);
+  ctx.font = `bold ${fontPx}px sans-serif`;
+  ctx.fillStyle = textColor.value;
+  ctx.strokeStyle = '#000000';
+  ctx.lineWidth = fontPx * 0.08;
+  ctx.textBaseline = 'middle';
+
+  const pad = fontPx * 0.4;
+  const pos = textPosition.value;
+
+  function drawAt(x, y, align) {
+    ctx.textAlign = align;
+    if (textBg.checked) {
+      const metrics = ctx.measureText(text);
+      const tw = metrics.width;
+      let bx = x;
+      if (align === 'center') bx = x - tw / 2;
+      else if (align === 'right') bx = x - tw;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(bx - pad, y - fontPx / 2 - pad / 2, tw + pad * 2, fontPx + pad);
+      ctx.fillStyle = textColor.value;
+    }
+    if (textOutline.checked) ctx.strokeText(text, x, y);
+    ctx.fillText(text, x, y);
+  }
+
+  if (pos === 'tiled') {
+    const metrics = ctx.measureText(text);
+    const tw = metrics.width + fontPx * 2;
+    const th = fontPx * 2;
+    ctx.textAlign = 'left';
+    for (let y = th / 2; y < h; y += th) {
+      for (let x = 0; x < w; x += tw) {
+        if (textOutline.checked) ctx.strokeText(text, x, y);
+        if (textBg.checked) {
+          ctx.fillStyle = 'rgba(0,0,0,0.6)';
+          ctx.fillRect(x - pad, y - fontPx / 2 - pad / 2, metrics.width + pad * 2, fontPx + pad);
+          ctx.fillStyle = textColor.value;
+        }
+        ctx.fillText(text, x, y);
+      }
+    }
+    return;
+  }
+
+  switch (pos) {
+    case 'center': drawAt(w / 2, h / 2, 'center'); break;
+    case 'top': drawAt(w / 2, fontPx, 'center'); break;
+    case 'bottom': drawAt(w / 2, h - fontPx, 'center'); break;
+    case 'topleft': drawAt(fontPx * 0.6, fontPx, 'left'); break;
+    case 'topright': drawAt(w - fontPx * 0.6, fontPx, 'right'); break;
+    case 'bottomleft': drawAt(fontPx * 0.6, h - fontPx, 'left'); break;
+    case 'bottomright': drawAt(w - fontPx * 0.6, h - fontPx, 'right'); break;
+  }
+}
+
+function generate() {
+  const w = parseInt(resW.value, 10);
+  const h = parseInt(resH.value, 10);
+  canvas.width = w;
+  canvas.height = h;
+
+  const pattern = patternSel.value;
+  const cA = colorA.value;
+  const cB = colorB.value;
+  const size = parseInt(cellSize.value, 10);
+  const spacing = parseInt(ringSpacing.value, 10);
+
+  switch (pattern) {
+    case 'colorbars': drawColorBars(w, h); break;
+    case 'grayscale': drawGrayscale(w, h); break;
+    case 'gradient': drawGradient(w, h, cA, cB); break;
+    case 'checkerboard': drawCheckerboard(w, h, size, cA, cB); break;
+    case 'grid': drawGrid(w, h, size, cA, cB); break;
+    case 'solid': drawSolid(w, h, cA); break;
+    case 'rgbsplit': drawRgbSplit(w, h); break;
+    case 'circles': drawCircles(w, h, spacing, cA, cB); break;
+    case 'convergence': drawConvergence(w, h, spacing, cA, cB); break;
+    case 'noise': drawNoise(w, h); break;
+    case 'pluge': drawPluge(w, h); break;
+  }
+
+  drawOverlays(w, h);
+  drawTextOverlay(w, h);
+}
+
+document.getElementById('generate').addEventListener('click', generate);
+
+document.getElementById('download').addEventListener('click', () => {
+  const link = document.createElement('a');
+  link.download = `test-pattern-${patternSel.value}-${canvas.width}x${canvas.height}.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+});
+
+// regenerate on key control changes
+[patternSel, cellSize, colorA, colorB, ringSpacing, crosshair, safearea,
+ textEnable, textValue, textPosition, textSize, textColor, textOutline, textBg].forEach(el => {
+  el.addEventListener('change', generate);
+});
+textValue.addEventListener('input', generate);
+
+generate();
+</script>
+
+</body>
+</html>
